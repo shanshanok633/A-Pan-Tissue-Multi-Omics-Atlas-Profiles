@@ -11,8 +11,10 @@ This is the repository for the scripts used in the study "A Pan-Tissue Multi-Omi
 Huajing Yu, Shanshan Liu, Yiqiao Zhang, Yu Ji, Yiyang Min, Danyang Yin, Tingting Wang, Xuemei Ma, Jionghuang Chen, Weihua Yu, Liping Cao, Luyang Wei, Mengyi Li, Chengjian Guan, and Zhongtao Zhang
 
 ## Data availability
-RNAseq data (NCBI):https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE230639; https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE35961; https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE33814; https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE130970; https://ngdc.cncb.ac.cn/bioproject/browse/insdc/PRJNA1397136
+RNAseq data :https://ngdc.cncb.ac.cn/bioproject/browse/insdc/PRJNA1397136
 
 Mass spectrometry proteomics data (Bioproject):https://www.iprox.cn/page/project.html?id=IPX0014875000
 
 Metabolomics LC-MS/MS data (OMIX):https://ngdc.cncb.ac.cn/omix/OMIX013930
+
+Public data: https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE230639; https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE35961; https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE33814; https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE130970
