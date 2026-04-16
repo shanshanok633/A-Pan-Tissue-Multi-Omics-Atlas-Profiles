@@ -1,4 +1,5 @@
 ######Transcriptome and Protome Integration######
+rm(list=ls())
 ######One.clean data######
 library(dplyr)
 rna_dir <- "D:/MASH/output_data/TRANS_DEG" 
