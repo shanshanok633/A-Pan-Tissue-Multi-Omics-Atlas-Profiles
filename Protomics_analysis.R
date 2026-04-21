@@ -1232,6 +1232,49 @@ plot_top20_pathways_PRO <- function(detail_df, summary_df, title){
     return(p)
 }
 
+plot_top20_by_liver_PRO <- function(detail_df, title){
+    
+    liver_df <- detail_df %>%
+        filter(Tissue == "Liver", !is.na(qvalue)) %>%
+        arrange(qvalue)
+    
+    top_n <- min(20, nrow(liver_df))
+    top20_pathways <- liver_df$Pathway_ID[1:top_n]
+    top20_desc <- liver_df$Description[1:top_n]
+    
+    plot_df <- detail_df %>%
+        filter(Pathway_ID %in% top20_pathways) %>%
+        mutate(
+            log10_qvalue = -log10(qvalue),
+            Tissue = factor(Tissue, levels = names(tissue_colors)),
+            Description = factor(Description, levels = rev(top20_desc))
+        )
+    
+    p <- ggplot(plot_df, aes(x = Tissue, y = Description)) +
+        geom_point(aes(size = log10_qvalue, color = Tissue), alpha = 0.8) +
+        scale_color_manual(values = tissue_colors) +
+        scale_size(range = c(2, 10)) +
+        labs(
+            title = title,
+            x = "Tissue",
+            y = "Pathway Description",
+            color = "Tissue",
+            size = expression(-log[10](qvalue))
+        ) +
+        theme_minimal() +
+        guides(
+            color = guide_legend(order = 1),
+            size  = guide_legend(order = 2)
+        )+
+        theme(
+            axis.text.x = element_text(angle = 45, hjust = 1),
+            axis.text.y = element_text(size = 12),
+            plot.title = element_text(hjust = 0.5)
+        )
+    
+    return(p)
+}
+
 # 路径
 go_dir <- "D:/MASH/output_data/PRO_GOenrichment"
 kegg_dir <- "D:/MASH/output_data/PRO_KEGGenrichment"
@@ -1249,6 +1292,11 @@ for(gr in groups){
         p1 <- plot_top20_pathways_PRO(go_s$detail, go_s$summary,
                                       paste0("PRO GO ", gr, " Top20"))
         ggsave(paste0(go_dir, "/PRO_GO_",gr,"_top20.png"), p1, width=10, height=8)
+        
+        p2 <- plot_top20_by_liver_PRO(go_s$detail,
+                                      paste0("PRO GO ", gr, " Liver-sorted Top20"))
+        ggsave(paste0(go_dir, "/PRO_GO_",gr,"_Liver_sorted.png"), p2, width=10, height=8)
+    }
     
     # ==== KEGG ====
     kegg_s <- extract_pathway_details_complete_PRO(kegg_results_list, gr)
@@ -1256,7 +1304,10 @@ for(gr in groups){
         p1 <- plot_top20_pathways_PRO(kegg_s$detail, kegg_s$summary,
                                       paste0("PRO KEGG ", gr, " Top20"))
         ggsave(paste0(kegg_dir, "/PRO_KEGG_",gr,"_top20.png"), p1, width=10, height=8)
-
+        
+        p2 <- plot_top20_by_liver_PRO(kegg_s$detail,
+                                      paste0("PRO KEGG ", gr, " Liver-sorted Top20"))
+        ggsave(paste0(kegg_dir, "/PRO_KEGG_",gr,"_Liver_sorted.png"), p2, width=10, height=8)
     }
 }
 ######Eight. Merge UP/DOWN pathway and plot across tissues######
@@ -1477,3 +1528,84 @@ p <- plot_BOTH_top20(
     title_prefix = "KEGG"
 )
 
+plot_BOTH_Liver_anchor_top20 <- function(
+        both_detail_df,
+        liver_rank_df,
+        out_png,
+        title_prefix = "Liver-anchored",
+        top_n = 20
+){
+    both_detail_df <- both_detail_df %>%
+        mutate(
+            PW_key = ID,
+            neglog10p = -log10(ifelse(qvalue <= 0 | is.na(qvalue), .Machine$double.xmin, qvalue))
+        )
+    
+    top_keys <- get_Liver_top20_keys(liver_rank_df, top_n)
+    
+    ordered_desc <- liver_rank_df %>%
+        slice(1:top_n) %>%
+        pull(Description)
+    
+    plot_df <- both_detail_df %>%
+        filter(PW_key %in% top_keys) %>%
+        mutate(
+            Description = factor(Description, levels = rev(ordered_desc)),
+            Tissue = factor(Tissue, levels = tissue_order),
+            Direction = factor(Direction, levels=c("UP","DOWN"), labels=c("Up","Down"))
+        )
+    
+    p <- ggplot(plot_df, aes(x=Tissue, y=Description)) +
+        geom_point(aes(size=neglog10p, fill=Tissue, shape=Direction),
+                   alpha=0.3, stroke=1) +
+        scale_fill_manual(values=tissue_colors) +
+        scale_shape_manual(values=c("Up"=24,"Down"=25)) +
+        scale_size(range=c(2,10)) +
+        guides(
+            fill = guide_legend(order=1, override.aes=list(shape=24, size=5, alpha=0.3)),
+            shape = guide_legend(order=2, title="Direction",
+                                 override.aes=list(size=5, fill="grey70", alpha=1)),
+            size = guide_legend(order=3, title=expression(-Log[10](q.value)),
+                                override.aes=list(shape=24, color="black", fill="grey70", alpha=1))
+        ) +
+        labs(
+            title = paste0(title_prefix, " (Liver-anchored Top ", top_n, ")"),
+            x="Tissue", y="Pathway",
+            size=expression(-Log[10](q.value)),
+            fill="Tissue", shape="Direction"
+        ) +
+        theme_minimal()  +
+        theme(
+            axis.text.x = element_text(angle=45, hjust=1, size=10),   # X轴字体
+            axis.text.y = element_text(size=10),                       # Y轴字体
+            axis.title.x = element_text(size=10),                     # X轴标题
+            axis.title.y = element_text(size=10)                     # Y轴标题
+        ) +
+        scale_x_discrete(labels = tissue_display)
+    
+    ggsave(out_png, p, width=8, height=10, dpi=600)
+    return(p)
+}
+
+pro_go_output <- "D:/NAFLD/output_data/PRO_Acrosstissues_GO"
+go_both_df <- read.csv(file.path(pro_go_output, "PRO_GO_BOTH_detail.csv"))
+
+go_liver_rank <- build_Liver_anchor_ranking(go_both_df)
+
+plot_BOTH_Liver_anchor_top20(
+    both_detail_df = go_both_df,
+    liver_rank_df = go_liver_rank,
+    out_png = file.path(pro_go_output, "GO_BOTH_Liver_Top20_bubble.png"),
+    title_prefix = "GO BOTH"
+)
+pro_kegg_output <- "D:/NAFLD/output_data/PRO_Acrosstissues_KEGG"
+kegg_both_df <- read.csv(file.path(pro_kegg_output, "KEGG_BOTH_detail.csv"))
+
+kegg_liver_rank <- build_Liver_anchor_ranking(kegg_both_df)
+
+plot_BOTH_Liver_anchor_top20(
+    both_detail_df = kegg_both_df,
+    liver_rank_df = kegg_liver_rank,
+    out_png = file.path(pro_kegg_output, "KEGG_BOTH_Liver_Top20_bubble.png"),
+    title_prefix = "KEGG BOTH"
+)
