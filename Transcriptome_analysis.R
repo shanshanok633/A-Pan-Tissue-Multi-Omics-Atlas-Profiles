@@ -1418,28 +1418,7 @@ plot_BOTH_Liver_anchor_top20 <- function(
     ggsave(out_png, p, width=8, height=10, dpi=600)
     return(p)
 }
-pro_go_output <- "D:/NAFLD/output_data/PRO_Acrosstissues_GO"
-go_both_df <- read.csv(file.path(pro_go_output, "PRO_GO_BOTH_detail.csv"))
 
-go_liver_rank <- build_Liver_anchor_ranking(go_both_df)
-
-plot_BOTH_Liver_anchor_top20(
-    both_detail_df = go_both_df,
-    liver_rank_df = go_liver_rank,
-    out_png = file.path(pro_go_output, "GO_BOTH_Liver_Top20_bubble.png"),
-    title_prefix = "GO BOTH"
-)
-pro_kegg_output <- "D:/NAFLD/output_data/PRO_Acrosstissues_KEGG"
-kegg_both_df <- read.csv(file.path(pro_kegg_output, "KEGG_BOTH_detail.csv"))
-
-kegg_liver_rank <- build_Liver_anchor_ranking(kegg_both_df)
-
-plot_BOTH_Liver_anchor_top20(
-    both_detail_df = kegg_both_df,
-    liver_rank_df = kegg_liver_rank,
-    out_png = file.path(pro_kegg_output, "KEGG_BOTH_Liver_Top20_bubble.png"),
-    title_prefix = "KEGG BOTH"
-)
 trans_go_output <- "D:/NAFLD/output_data/TRANS_Acrosstissues_GO"
 trans_go_df <- read.csv(file.path(trans_go_output, "TRANS_GO_BOTH_detail.csv"))
 
