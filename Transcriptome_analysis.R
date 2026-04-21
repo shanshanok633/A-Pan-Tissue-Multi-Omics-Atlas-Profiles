@@ -739,7 +739,7 @@ for (tissue in names(deseq_results)) {
     write.csv(as.data.frame(kegg_all), paste0("D:/MASH/output_data/TRANS_KEGGenrichment/", tissue, "_KEGG_ALL.csv"), row.names = FALSE)
     write.csv(as.data.frame(kegg_up), paste0("D:/MASH/output_data/TRANS_KEGGenrichment/", tissue, "_KEGG_UP.csv"), row.names = FALSE)
     write.csv(as.data.frame(kegg_down), paste0("D:/MASH/output_data/TRANS_KEGGenrichment/", tissue, "_KEGG_DOWN.csv"), row.names = FALSE)
-    
+} 
 #Go and KEGG bubble plot
 
 tissues <- c("Blood", "Liver", "WAT", "BAT", "Muscle", "Cho")
@@ -1044,6 +1044,98 @@ for(gr in groups){
     }
 }
 
+
+#liver作为关注重点
+plot_top20_by_liver <- function(detail_df, title = "Top 20 Pathways (sorted by Liver p-value)") {
+    
+    # 1. 提取 Liver 并按 p 值排序
+    liver_df <- detail_df %>%
+        filter(Tissue == "Liver", !is.na(qvalue)) %>%
+        arrange(qvalue)
+    
+    # 取前 20 条通路（不足 20 会自动处理）
+    top_n <- min(20, nrow(liver_df))
+    top20_pathways <- liver_df$Pathway_ID[1:top_n]
+    top20_desc <- liver_df$Description[1:top_n]
+    
+    # 2. 提取所有组织中的这 20 条通路
+    plot_df <- detail_df %>%
+        filter(Pathway_ID %in% top20_pathways) %>%
+        mutate(
+            Tissue = factor(Tissue, levels = names(tissue_colors)),
+            Description = factor(Description, levels = top20_desc)
+        )
+    
+    # 3. 绘图
+    p <- ggplot(plot_df, aes(x = Tissue, y = Description)) +
+        geom_point(
+            aes(
+                size = -log10(qvalue),
+                color = Tissue
+            ),
+            alpha = 0.8
+        ) +
+        scale_color_manual(values = tissue_colors) +
+        scale_size(range = c(2, 10)) +
+        labs(
+            title = title,
+            x = "Tissue",
+            y = "Pathway Description",
+            color = "Tissue",
+            size = expression(-log[10](qvalue))
+        ) +
+        guides(
+            color = guide_legend(order = 1),
+            size = guide_legend(order = 2)
+        ) +
+        theme_minimal() +
+        scale_y_discrete(limits = rev) +
+        theme(
+            axis.text.x = element_text(angle = 45, hjust = 1),
+            axis.text.y = element_text(size = 12),
+            plot.title = element_text(hjust = 0.5)
+        )
+    
+    return(p)
+}
+run_Liver_sorted_plots <- function(go_results_list, kegg_results_list, outdir = "D:/NAFLD/output_data/") {
+    
+    groups <- c("ALL", "UP", "DOWN")
+    
+    for (gr in groups) {
+        
+        # 1. 先运行你的提取函数（你之前写的）
+        go_s <- extract_pathway_details_complete(go_results_list, gr)
+        kegg_s <- extract_pathway_details_complete(kegg_results_list, gr)
+        
+        # 2. GO 图
+        if (!is.null(go_s)) {
+            p_go <- plot_top20_by_liver(
+                go_s$detail,
+                paste0("GO ", gr, " - Top 20 Sorted by Liver p-value")
+            )
+            ggsave(
+                paste0(outdir, "GO_", gr, "_Liver_sorted_top20.png"),
+                p_go, width = 10, height = 8
+            )
+        }
+        
+        # 3. KEGG 图
+        if (!is.null(kegg_s)) {
+            p_kegg <- plot_top20_by_liver(
+                kegg_s$detail,
+                paste0("KEGG ", gr, " - Top 20 Sorted by Liver p-value")
+            )
+            ggsave(
+                paste0(outdir, "KEGG_", gr, "_Liver_sorted_top20.png"),
+                p_kegg, width = 10, height = 8
+            )
+        }
+    }
+}
+
+run_Liver_sorted_plots(go_results_list, kegg_results_list)
+
 ######Seven. Merge UP/DOWN pathway and plot across tissues######
 library(dplyr)
 library(tidyr)
@@ -1221,6 +1313,160 @@ plot_BOTH_top20(
     out_png = file.path(trans_kegg_output, "TRANS_KEGG_BOTH_Top20_bubble.png"),
     title_prefix = "KEGG"
 )
+
+
+#以liver为关注
+library(dplyr)
+library(ggplot2)
+library(readr)
+
+# ===========================
+# 配置
+# ===========================
+tissues <- c("Blood", "Liver", "WAT", "BAT", "Muscle", "Cho", "Pancreas")
+tissue_colors <- c(
+    "Blood" = "#E41A1C",
+    "Liver" = "#377EB8",
+    "WAT" = "#984EA3",
+    "BAT" = "#FFD700",
+    "Muscle" = "#4DAF4A",
+    "Cho" = "#FF7F00",
+    "Pancreas" = "#A6761D"
+)
+tissue_order <- names(tissue_colors)
+tissue_display <- c(
+    "Blood"  = "Blood",
+    "Liver"  = "Liver",
+    "WAT"    = "WAT",
+    "BAT"    = "BAT",
+    "Muscle" = "Muscle",
+    "Cho"    = "Gallbladder",
+    "Pancreas" = "Pancreas"
+)
+
+build_Liver_anchor_ranking <- function(both_detail_df){
+    
+    both_detail_df %>%
+        filter(Tissue == "Liver", !is.na(qvalue)) %>%
+        group_by(ID, Description) %>%
+        summarise(Liver_q_min = min(qvalue), .groups="drop") %>%
+        arrange(Liver_q_min)
+}
+
+get_Liver_top20_keys <- function(liver_rank_df, top_n = 20){
+    liver_rank_df %>%
+        slice(1:top_n) %>%
+        mutate(PW_key = ID) %>%
+        pull(PW_key)
+}
+
+plot_BOTH_Liver_anchor_top20 <- function(
+        both_detail_df,
+        liver_rank_df,
+        out_png,
+        title_prefix = "Liver-anchored",
+        top_n = 20
+){
+    both_detail_df <- both_detail_df %>%
+        mutate(
+            PW_key = ID,
+            neglog10p = -log10(ifelse(qvalue <= 0 | is.na(qvalue), .Machine$double.xmin, qvalue))
+        )
+    
+    top_keys <- get_Liver_top20_keys(liver_rank_df, top_n)
+    
+    ordered_desc <- liver_rank_df %>%
+        slice(1:top_n) %>%
+        pull(Description)
+    
+    plot_df <- both_detail_df %>%
+        filter(PW_key %in% top_keys) %>%
+        mutate(
+            Description = factor(Description, levels = rev(ordered_desc)),
+            Tissue = factor(Tissue, levels = tissue_order),
+            Direction = factor(Direction, levels=c("UP","DOWN"), labels=c("Up","Down"))
+        )
+    
+    p <- ggplot(plot_df, aes(x=Tissue, y=Description)) +
+        geom_point(aes(size=neglog10p, fill=Tissue, shape=Direction),
+                   alpha=0.3, stroke=1) +
+        scale_fill_manual(values=tissue_colors) +
+        scale_shape_manual(values=c("Up"=24,"Down"=25)) +
+        scale_size(range=c(2,10)) +
+        guides(
+            fill = guide_legend(order=1, override.aes=list(shape=24, size=5, alpha=0.3)),
+            shape = guide_legend(order=2, title="Direction",
+                                 override.aes=list(size=5, fill="grey70", alpha=1)),
+            size = guide_legend(order=3, title=expression(-Log[10](q.value)),
+                                override.aes=list(shape=24, color="black", fill="grey70", alpha=1))
+        ) +
+        labs(
+            title = paste0(title_prefix, " (Liver-anchored Top ", top_n, ")"),
+            x="Tissue", y="Pathway",
+            size=expression(-Log[10](q.value)),
+            fill="Tissue", shape="Direction"
+        ) +
+        theme_minimal()  +
+        theme(
+            axis.text.x = element_text(angle=45, hjust=1, size=10),   # X轴字体
+            axis.text.y = element_text(size=10),                       # Y轴字体
+            axis.title.x = element_text(size=10),                     # X轴标题
+            axis.title.y = element_text(size=10)                     # Y轴标题
+        ) +
+        scale_x_discrete(labels = tissue_display)
+    
+    ggsave(out_png, p, width=8, height=10, dpi=600)
+    return(p)
+}
+pro_go_output <- "D:/NAFLD/output_data/PRO_Acrosstissues_GO"
+go_both_df <- read.csv(file.path(pro_go_output, "PRO_GO_BOTH_detail.csv"))
+
+go_liver_rank <- build_Liver_anchor_ranking(go_both_df)
+
+plot_BOTH_Liver_anchor_top20(
+    both_detail_df = go_both_df,
+    liver_rank_df = go_liver_rank,
+    out_png = file.path(pro_go_output, "GO_BOTH_Liver_Top20_bubble.png"),
+    title_prefix = "GO BOTH"
+)
+pro_kegg_output <- "D:/NAFLD/output_data/PRO_Acrosstissues_KEGG"
+kegg_both_df <- read.csv(file.path(pro_kegg_output, "KEGG_BOTH_detail.csv"))
+
+kegg_liver_rank <- build_Liver_anchor_ranking(kegg_both_df)
+
+plot_BOTH_Liver_anchor_top20(
+    both_detail_df = kegg_both_df,
+    liver_rank_df = kegg_liver_rank,
+    out_png = file.path(pro_kegg_output, "KEGG_BOTH_Liver_Top20_bubble.png"),
+    title_prefix = "KEGG BOTH"
+)
+trans_go_output <- "D:/NAFLD/output_data/TRANS_Acrosstissues_GO"
+trans_go_df <- read.csv(file.path(trans_go_output, "TRANS_GO_BOTH_detail.csv"))
+
+trans_go_liver_rank <- build_Liver_anchor_ranking(trans_go_df)
+
+plot_BOTH_Liver_anchor_top20(
+    both_detail_df = trans_go_df,
+    liver_rank_df = trans_go_liver_rank,
+    out_png = file.path(trans_go_output, "TRANS_GO_BOTH_Liver_Top20_bubble.png"),
+    title_prefix = "GO BOTH"
+)
+
+# ===========================
+# 转录组 KEGG
+# ===========================
+trans_kegg_output <- "D:/NAFLD/output_data/TRANS_Acrosstissues_KEGG"
+trans_kegg_df <- read.csv(file.path(trans_kegg_output, "TRANS_KEGG_BOTH_detail.csv"))
+
+trans_kegg_liver_rank <- build_Liver_anchor_ranking(trans_kegg_df)
+
+plot_BOTH_Liver_anchor_top20(
+    both_detail_df = trans_kegg_df,
+    liver_rank_df = trans_kegg_liver_rank,
+    out_png = file.path(trans_kegg_output, "TRANS_KEGG_BOTH_Liver_Top20_bubble.png"),
+    title_prefix = "KEGG BOTH"
+)
+
 
 ######Eight. select gene and compare between GAN/NCD######
 
