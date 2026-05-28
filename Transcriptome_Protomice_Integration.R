@@ -1,5 +1,5 @@
 ######Transcriptome and Protome Integration######
-rm(list=ls())
+rm(list = ls())
 ######One.clean data######
 library(dplyr)
 rna_dir <- "D:/MASH/output_data/TRANS_DEG" 
@@ -552,7 +552,6 @@ write.csv(both_sig_all, file.path(integrate_dir, "All_Tissue_Gene_with_sig_flag.
 
 
 both_sig_pairs <- both_sig_all %>% filter(sig_both == TRUE)
-）
 gene_counts <- both_sig_pairs %>%
     group_by(Gene) %>%
     summarise(n_tissue_sig = n_distinct(Tissue)) %>%
@@ -693,7 +692,14 @@ p_all2 <- ggplot(
                 size  = 4
             )
         ),
-        size  = guide_legend(order = 4)
+        size  = guide_legend(
+            order = 4,
+            override.aes = list(
+                shape = 24,
+                fill = "grey70",
+                color = "black"
+            )
+        )
     )+
     theme_bw(base_size = 12) +
     labs(
@@ -820,7 +826,14 @@ ggplot(
             override.aes = list(shape = 24, size = 4, color = "black")
         ),
         shape = guide_legend(order = 3),
-        size  = guide_legend(order = 4)
+        size  = guide_legend(
+            order = 4,
+            override.aes = list(
+                shape = 24,
+                fill = "grey70",
+                color = "black"
+            )
+        )
     ) +
     labs(
         title = "Integrated Top40 Genes Across Tissues",
