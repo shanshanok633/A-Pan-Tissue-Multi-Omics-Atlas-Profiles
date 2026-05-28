@@ -818,7 +818,18 @@ df_wide <- all_data %>%
     pivot_wider(names_from = Tissue, values_from = pvalue)
 
 
-df_wide$Enriched_Count <- rowSums(!is.na(df_wide[tiss]))
+df_wide <- df_wide %>%
+    rowwise() %>%
+    mutate(
+        Enriched_Count = sum(!is.na(c_across(all_of(tiss)))),
+        
+        Mean_log10P = mean(
+            -log10(
+                c_across(all_of(tiss))[!is.na(c_across(all_of(tiss)))]
+            )
+        )
+    ) %>%
+    ungroup()
 
 df_sorted <- df_wide %>%
     arrange(desc(Enriched_Count))
