@@ -844,7 +844,8 @@ df_long <- df_sorted %>%
 
 df_long <- df_long %>%
     mutate(size_val = -log10(pvalue))
-
+            
+write.csv(df_sorted,"D:/MASH/output_data/META_ORA2/merged_entichmet_result.csv")
 
 p <- ggplot(df_long, aes(x = Tissue, y = Pathway)) +
     geom_point(aes(size = size_val, color = Tissue), alpha = 0.7) +
